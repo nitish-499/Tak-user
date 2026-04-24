@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Panel</title>
+
+<style>
+body{font-family:Arial;background:#f4f6f9;padding:15px;}
+.container{max-width:500px;margin:auto;background:#fff;padding:20px;border-radius:15px;box-shadow:0 5px 15px rgba(0,0,0,0.1);margin-bottom:15px;}
+input,select{width:100%;padding:12px;margin:8px 0;border-radius:10px;border:1px solid #ccc;}
+.row{display:flex;gap:5px;}
+button{width:100%;padding:12px;border:2px solid #2b2e83;background:#2b2e83;color:white;border-radius:10px;cursor:pointer;}
+.icon{position:fixed;top:15px;right:15px;background:#2b2e83;color:#fff;padding:12px;border-radius:50%;cursor:pointer;}
+.product{background:#fff;padding:10px;margin-top:10px;border-radius:10px;box-shadow:0 3px 10px rgba(0,0,0,0.1);}
+.delete{background:red;color:#fff;border:none;padding:5px;border-radius:5px;margin-top:5px;}
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="icon" onclick="toggleSaved()">📦</div>
+
+<div class="container">
+<h3>Add Product</h3>
+
+<input id="owner" placeholder="Shop Owner Name">
+<input id="name" placeholder="Product Name">
+
+<div id="variants"></div>
+
+<button onclick="addVariant()">+ Add Variant</button>
+<br><br>
+<button onclick="saveProduct()">Submit</button>
+</div>
+
+<div class="container hidden" id="savedPanel">
+<h3>Saved Products</h3>
+<div id="list"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getDatabase, ref, push, update, onValue, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey:"AIzaSyD9-E2Gmo0gO75z9kNoBbVqZrxdSN-eiQc",
+  authDomain:"tack-e7dc1.firebaseapp.com",
+  databaseURL:"https://tack-e7dc1-default-rtdb.firebaseio.com",
+  projectId:"tack-e7dc1"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+window.onload=()=>{addVariant();load();}
+
+window.toggleSaved=()=>document.getElementById("savedPanel").classList.toggle("hidden");
+
+window.addVariant=function(){
+  let d=document.createElement("div");
+  d.className="row";
+  d.innerHTML=`
+  <input placeholder="Qty">
+  <select>
+    <option>kg</option>
+    <option>g</option>
+    <option>litre</option>
+    <option>piece</option>
+  </select>
+  <input placeholder="Price">`;
+  document.getElementById("variants").appendChild(d);
+}
+
+window.saveProduct=function(){
+  let owner=document.getElementById("owner").value;
+  let name=document.getElementById("name").value;
+  let rows=document.querySelectorAll(".row");
+
+  let variants=[];
+  rows.forEach(r=>{
+    let i=r.querySelectorAll("input");
+    let s=r.querySelector("select");
+    variants.push({qty:i[0].value,unit:s.value,price:i[1].value});
+  });
+
+  let key=push(ref(db,"submittedProducts")).key;
+
+  let data={owner,name,variants};
+
+  let updates={};
+  updates["/submittedProducts/"+key]=data; // user
+  updates["/adminProducts/"+key]=data;     // admin
+
+  update(ref(db),updates);
+
+  document.getElementById("name").value="";
+  document.getElementById("variants").innerHTML="";
+  addVariant();
+}
+
+function load(){
+  onValue(ref(db,"submittedProducts"),snap=>{
+    let html="";
+    snap.forEach(c=>{
+      let d=c.val();
+      let id=c.key;
+
+      html+=`<div class="product">
+      <b>${d.name}</b><br>
+      <small>👤 ${d.owner}</small>`;
+
+      d.variants.forEach(v=>{
+        html+=`<div>${v.qty} ${v.unit} - ₹${v.price}</div>`;
+      });
+
+      html+=`<button class="delete" onclick="del('${id}')">Delete</button></div>`;
+    });
+
+    document.getElementById("list").innerHTML=html;
+  });
+}
+
+window.del=function(id){
+  remove(ref(db,"submittedProducts/"+id));
+}
+</script>
+
+</body>
+</html>
